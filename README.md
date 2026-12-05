@@ -80,3 +80,25 @@ ya registradas, código de retorno, duración y el mensaje del procedimiento).
   Si su `Dim_Fuente` ya tiene valores distintos (por ejemplo otro nombre para la plataforma de encuestas), ajuste este bloque para que coincidan.
 - Para agregar una dimensión nueva: un procedimiento `usp_Load...`, un método en `IDimensionRepository`, una clase que
   implemente `IDimensionLoader` y una línea en `AddApplication()`.
+
+## Carga de hechos (Fact_Opiniones)
+
+Después de extraer a staging y cargar las dimensiones, el Worker carga la tabla de hechos con el procedimiento
+almacenado `usp_LoadFactOpiniones`, con el mismo patrón de las dimensiones (JSON en `p_filas`, salidas `p_insertadas`,
+`p_existentes`, `p_codigo`, `p_result`, una transacción, ROLLBACK ante error).
+
+**Solo se carga lo necesario:**
+1. Se lee del staging únicamente el **último lote** de cada fuente.
+2. Se rechaza lo que no se puede identificar (sin `IdOrigen` o sin plataforma) y lo repetido dentro del lote.
+3. **Precondición:** el procedimiento exige las dimensiones completas (sentimientos 1-3, miembros especiales y cada
+   Canal/Plataforma en `Dim_Fuente`). Si faltan, devuelve código 3 y no inserta nada.
+4. **No duplica:** cuenta con `COUNT(*)` las opiniones que ya existen (clave `IdFuente + IdOrigen`) e inserta solo las que
+   faltan. Repetir la carga devuelve código 1 («SE ENCUENTRAN REGISTRADAS»).
+
+Las claves de las dimensiones las resuelve el procedimiento: cliente vacío → −1 Anónimo, inexistente → −2; producto vacío o
+inexistente → −1; fecha vacía o fuera del calendario → −1. Por eso las 900 opiniones entran, incluidas las 582 con
+referencias huérfanas.
+
+Scripts (como root, en este orden, después de 03 y 04): `07_dw_hechos.sql`, `08_procedimiento_hechos.sql`.
+Verificación: `09_verificacion_hechos.sql`. Prueba manual del procedimiento: `10_prueba_procedimiento_hechos.sql`.
+Configuración: `Etl:Facts` en `appsettings.json` (fuentes y lista de palabras clave del sentimiento por texto).

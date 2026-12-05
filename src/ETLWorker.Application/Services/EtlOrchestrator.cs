@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using ETLWorker.Application.Abstractions;
 using ETLWorker.Application.Dimensions;
+using ETLWorker.Application.Facts;
 using ETLWorker.Application.Settings;
 using ETLWorker.Domain.Entities;
 using ETLWorker.Domain.Enums;
@@ -87,6 +88,11 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<IDimensionLoader, DimFechaLoader>();
         services.AddSingleton<IDimensionLoader, DimSentimientoLoader>();
         services.AddSingleton<DimensionLoadOrchestrator>();
+
+        // Carga de hechos (Fact_Opiniones)
+        services.AddSingleton<SentimentAnalyzer>();
+        services.AddSingleton<FactOpinionBuilder>();
+        services.AddSingleton<FactLoadOrchestrator>();
         return services;
     }
 }

@@ -49,8 +49,8 @@ public sealed class EtlOptionsValidator : IValidateOptions<EtlOptions>
             }
         }
 
-        if (!o.RunExtraction && !o.Dimensions.Enabled)
-            e.Add("Etl:RunExtraction y Etl:Dimensions:Enabled están ambos en false: no habría nada que ejecutar.");
+        if (!o.RunExtraction && !o.Dimensions.Enabled && !o.Facts.Enabled)
+            e.Add("Etl:RunExtraction, Etl:Dimensions:Enabled y Etl:Facts:Enabled están todos en false: no habría nada que ejecutar.");
 
         var d = o.Dimensions;
         if (d.Enabled)
@@ -67,6 +67,21 @@ public sealed class EtlOptionsValidator : IValidateOptions<EtlOptions>
                 if (string.IsNullOrWhiteSpace(f.Plataforma) && !StagingTableName.IsValid(f.StagingTable))
                     e.Add($"{p}: indique Plataforma fija o una StagingTable válida (^stg_[a-z0-9_]+$) de donde descubrirla.");
             }
+        }
+
+        var h = o.Facts;
+        if (h.Enabled)
+        {
+            if (h.Fuentes.Count == 0) e.Add("Etl:Facts:Fuentes no puede estar vacío.");
+            for (var i = 0; i < h.Fuentes.Count; i++)
+            {
+                var f = h.Fuentes[i];
+                var p = $"Etl:Facts:Fuentes[{i}]";
+                if (string.IsNullOrWhiteSpace(f.Canal)) e.Add($"{p}.Canal es obligatorio.");
+                if (!StagingTableName.IsValid(f.StagingTable)) e.Add($"{p}.StagingTable debe cumplir ^stg_[a-z0-9_]+$.");
+            }
+            if (h.Palabras.Negativas.Count == 0 || h.Palabras.Neutras.Count == 0 || h.Palabras.Positivas.Count == 0)
+                e.Add("Etl:Facts:Palabras: las listas Negativas, Neutras y Positivas no pueden estar vacías.");
         }
 
         return e.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(e);

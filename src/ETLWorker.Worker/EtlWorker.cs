@@ -1,4 +1,5 @@
 using ETLWorker.Application.Dimensions;
+using ETLWorker.Application.Facts;
 using ETLWorker.Application.Services;
 using ETLWorker.Application.Settings;
 using ETLWorker.Domain.Enums;
@@ -7,12 +8,13 @@ using Microsoft.Extensions.Options;
 namespace ETLWorker.Worker;
 
 /// <summary>
-/// Host del proceso. En cada ejecución: (1) extrae las fuentes a staging y (2) carga las dimensiones del
-/// almacén de datos. Corre una vez (IntervalMinutes = 0) o periódicamente.
+/// Host del proceso. En cada ejecución: (1) extrae las fuentes a staging, (2) carga las dimensiones del
+/// almacén de datos y (3) carga la tabla de hechos. Corre una vez (IntervalMinutes = 0) o periódicamente.
 /// </summary>
 public sealed class EtlWorker(
     EtlOrchestrator orchestrator,
     DimensionLoadOrchestrator dimensionOrchestrator,
+    FactLoadOrchestrator factOrchestrator,
     IOptions<EtlOptions> options,
     IHostApplicationLifetime lifetime,
     ILogger<EtlWorker> logger) : BackgroundService
@@ -64,18 +66,36 @@ public sealed class EtlWorker(
         }
 
         // Etapa 2: carga de dimensiones. Si la extracción falló, el staging puede estar incompleto: no se continúa.
+        var dimensionsOk = true;
         if (!cfg.Dimensions.Enabled)
         {
             logger.LogInformation("Carga de dimensiones deshabilitada por configuración.");
-            return;
         }
-        if (!extractionOk)
+        else if (!extractionOk)
         {
             logger.LogWarning("Se omite la carga de dimensiones porque la extracción terminó con errores.");
             return;
         }
+        else
+        {
+            var loads = await dimensionOrchestrator.RunAsync(ct);
+            dimensionsOk = loads.All(l => l.Estado == LoadStatus.Ok);
+            if (!dimensionsOk) Environment.ExitCode = 1;
+        }
 
-        var loads = await dimensionOrchestrator.RunAsync(ct);
-        if (loads.Any(l => l.Estado != LoadStatus.Ok)) Environment.ExitCode = 1;
+        // Etapa 3: carga de hechos. Necesita las dimensiones completas (el procedimiento lo vuelve a comprobar).
+        if (!cfg.Facts.Enabled)
+        {
+            logger.LogInformation("Carga de hechos deshabilitada por configuración.");
+            return;
+        }
+        if (!extractionOk || !dimensionsOk)
+        {
+            logger.LogWarning("Se omite la carga de hechos porque la extracción o la carga de dimensiones terminó con errores.");
+            return;
+        }
+
+        var fact = await factOrchestrator.RunAsync(ct);
+        if (fact.Estado != LoadStatus.Ok) Environment.ExitCode = 1;
     }
 }

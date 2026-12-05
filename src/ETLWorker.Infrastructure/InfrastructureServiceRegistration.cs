@@ -3,6 +3,7 @@ using ETLWorker.Application.Settings;
 using ETLWorker.Domain.Enums;
 using ETLWorker.Infrastructure.Dimensions;
 using ETLWorker.Infrastructure.Extractors;
+using ETLWorker.Infrastructure.Facts;
 using ETLWorker.Infrastructure.Staging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,10 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<ICatalogSource, CsvCatalogSource>();
         services.AddSingleton<IStagingReader, MySqlStagingReader>();
         services.AddSingleton<IDimensionRepository, MySqlDimensionRepository>();
+
+        // Carga de hechos (Fact_Opiniones)
+        services.AddSingleton<IStagedOpinionReader, MySqlStagedOpinionReader>();
+        services.AddSingleton<IFactRepository, MySqlFactRepository>();
         return services;
     }
 }

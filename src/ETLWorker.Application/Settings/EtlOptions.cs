@@ -16,6 +16,7 @@ public sealed class EtlOptions
     public bool RunExtraction { get; set; } = true;
     public CatalogOptions Catalogs { get; set; } = new();
     public DimensionOptions Dimensions { get; set; } = new();
+    public FactOptions Facts { get; set; } = new();
     public List<SourceOptions> Sources { get; set; } = new();
 }
 
@@ -55,6 +56,28 @@ public sealed class FuenteMapOptions
     public string Canal { get; set; } = "";
     public string? Plataforma { get; set; }
     public string? StagingTable { get; set; }
+}
+
+/// <summary>Carga de la tabla de hechos Fact_Opiniones (sección "Etl:Facts").</summary>
+public sealed class FactOptions
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Qué tablas staging alimentan los hechos y con qué Canal/Plataforma de Dim_Fuente se registran.
+    /// Si Plataforma viene fija se usa tal cual; si no, se toma PlataformaRaw de cada fila del staging.
+    /// </summary>
+    public List<FuenteMapOptions> Fuentes { get; set; } = new();
+
+    /// <summary>Lista de palabras clave para el sentimiento "por texto" (se busca en este orden).</summary>
+    public SentimentKeywords Palabras { get; set; } = new();
+}
+
+public sealed class SentimentKeywords
+{
+    public List<string> Negativas { get; set; } = new();
+    public List<string> Neutras { get; set; } = new();
+    public List<string> Positivas { get; set; } = new();
 }
 
 /// <summary>Una fuente de datos. Agregar una nueva = agregar un bloque en el JSON.</summary>
